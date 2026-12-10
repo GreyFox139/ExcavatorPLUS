@@ -1,19 +1,22 @@
 import os
 from PyQt6.QtWidgets import (
-    QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, 
-    QLabel, QPushButton, QDialog
+    QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
+    QLabel, QPushButton, QDialog, QComboBox
 )
 from PyQt6.QtCore import Qt, QUrl, QSize
 from PyQt6.QtGui import QIcon, QDesktopServices
+from PyQt6.QtPrintSupport import QPrinterInfo
 
-from config import ICON_PATH, F_Tiny, F_Nrm, F_Mid, F_Big_B, APP_VERSION
+from config import ICON_PATH, F_Tiny, F_Nrm, F_Mid, F_Big_B, F_Sml, APP_VERSION
 from gui.gui_open_window import OpenWindow
 from gui.gui_close_window import CloseWindow
 from gui.gui_log_window import LogWindow
 from gui.gui_dialog_window import ConfirmExitDialog
 from gui.gui_blank_window import GuiBlankWindow
+from utility.print_docx import set_session_printer
 
-# Класс UI гланого окна
+
+# Класс UI главного окна
 class MainWindow(QMainWindow):
     # Метод инициализации формы и UI
     def __init__(self):
@@ -26,7 +29,7 @@ class MainWindow(QMainWindow):
 
         central_widget = QWidget()
         self.setCentralWidget(central_widget)
-        
+
         main_layout = QVBoxLayout(central_widget)
         main_layout.setContentsMargins(30, 20, 30, 15)
 
@@ -77,12 +80,12 @@ class MainWindow(QMainWindow):
         main_layout.addLayout(center_layout)
         main_layout.addStretch()
 
-        # 3. Нижний блок (кнопки логов, мануала и выхода + лейбл версии)
+        # 3. Нижний блок (кнопки логов, мануала, выбор принтера и выхода + лейбл версии)
         bottom_layout = QHBoxLayout()
 
-        # Левая нижняя группа: горизонтальный ряд кнопок логов и мануала
+        # Левая нижняя группа: горизонтальный ряд кнопок логов, мануала и комбобокс принтера
         left_bottom_layout = QVBoxLayout()
-        
+
         tools_layout = QHBoxLayout()
         tools_layout.setSpacing(10)
 
@@ -93,7 +96,7 @@ class MainWindow(QMainWindow):
         if os.path.exists(log_img_path):
             btn_log.setIcon(QIcon(log_img_path))
             btn_log.setIconSize(QSize(40, 40))
-            
+
         btn_log.setStyleSheet("""
             QPushButton { background-color: #E0E0E0; border: 1px solid #B0B0B0; border-radius: 4px; }
             QPushButton:hover { background-color: #D0D0D0; }
@@ -107,15 +110,29 @@ class MainWindow(QMainWindow):
         if os.path.exists(manual_img_path):
             btn_manual.setIcon(QIcon(manual_img_path))
             btn_manual.setIconSize(QSize(40, 40))
-        
+
         btn_manual.setStyleSheet("""
             QPushButton { background-color: #E0E0E0; border: 1px solid #B0B0B0; border-radius: 4px; }
             QPushButton:hover { background-color: #D0D0D0; }
         """)
         btn_manual.clicked.connect(self.open_manual)
 
+        # Комбобокс выбора принтера (при каждом запуске берётся принтер по умолчанию)
+        self.cb_printer = QComboBox()
+        self.cb_printer.setFont(F_Sml)
+        self.cb_printer.setFixedSize(400, 50)
+        self.cb_printer.setToolTip("Выбранный принтер для печати документов")
+        self.cb_printer.setStyleSheet("""
+            QComboBox { background-color: #FFFFFF; border: 1px solid #B0B0B0; border-radius: 4px;
+                padding: 4px 10px; color: #1A1A1A;
+            }
+            QComboBox:hover { border-color: #4172A2; }
+        """)
+        self.populate_printers()
+
         tools_layout.addWidget(btn_log)
         tools_layout.addWidget(btn_manual)
+        tools_layout.addWidget(self.cb_printer)
 
         left_bottom_layout.addStretch()
         left_bottom_layout.addLayout(tools_layout)
@@ -146,6 +163,30 @@ class MainWindow(QMainWindow):
 
         bottom_layout.addLayout(right_bottom_layout)
         main_layout.addLayout(bottom_layout)
+
+        self.populate_printers()
+        set_session_printer(self.get_selected_printer())
+        self.cb_printer.currentTextChanged.connect(set_session_printer)
+
+    # Заполнение списка принтеров и выбор дефолтного при старте сессии
+    def populate_printers(self):
+        self.cb_printer.clear()
+        printers = [p.printerName() for p in QPrinterInfo.availablePrinters() if p.printerName()]
+        default_name = QPrinterInfo.defaultPrinter().printerName()
+
+        if printers:
+            self.cb_printer.addItems(printers)
+            if default_name in printers:
+                self.cb_printer.setCurrentText(default_name)
+        else:
+            self.cb_printer.addItem("Принтер по умолчанию")
+
+    # Возвращает выбранный в комбобоксе принтер (или None, если не удалось определить)
+    def get_selected_printer(self) -> str | None:
+        name = self.cb_printer.currentText().strip()
+        if not name or name == "Принтер по умолчанию":
+            return None
+        return name
 
     # Метод вызова окна выхода
     def closeEvent(self, event):

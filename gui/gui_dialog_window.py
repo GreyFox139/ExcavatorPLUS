@@ -1,8 +1,9 @@
 import os
 import json
+from PyQt6.QtPrintSupport import QPrinterInfo
 from PyQt6.QtWidgets import (
     QDialog, QLabel, QVBoxLayout, QHBoxLayout, QCheckBox, QProgressBar,
-    QPushButton, QApplication, QStyle, QWidget, QGraphicsOpacityEffect
+    QPushButton, QApplication, QStyle, QWidget, QGraphicsOpacityEffect, QComboBox
 )
 from PyQt6.QtCore import Qt, QEventLoop, QPropertyAnimation, QSequentialAnimationGroup, QPauseAnimation
 from PyQt6.QtGui import QIcon, QPixmap
@@ -61,6 +62,68 @@ class ConfirmExitDialog(QDialog):
         btn_layout.addWidget(btn_no)
 
         layout.addLayout(btn_layout)
+
+# Диалог выбора принтера
+class PrinterSelectDialog(QDialog):
+    def __init__(self, current_printer: str | None = None, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Выбор принтера")
+        self.setFixedSize(460, 175)
+        self.setWindowModality(Qt.WindowModality.ApplicationModal)
+
+        if os.path.exists(ICON_PATH):
+            self.setWindowIcon(QIcon(ICON_PATH))
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 20, 20, 18)
+        layout.setSpacing(14)
+
+        lbl = QLabel("Выбери принтер:", self)
+        lbl.setFont(F_Sml)
+        layout.addWidget(lbl)
+
+        self.combo_printers = QComboBox(self)
+        self.combo_printers.setFont(F_Sml)
+        self.combo_printers.setFixedHeight(36)
+        layout.addWidget(self.combo_printers)
+
+        printers = [p.printerName() for p in QPrinterInfo.availablePrinters() if p.printerName()]
+        default_name = current_printer or QPrinterInfo.defaultPrinter().printerName()
+
+        if printers:
+            self.combo_printers.addItems(printers)
+            if default_name in printers:
+                self.combo_printers.setCurrentText(default_name)
+
+        layout.addStretch()
+
+        btn_layout = QHBoxLayout()
+        btn_layout.setSpacing(15)
+
+        btn_ok = QPushButton("ОК", self)
+        btn_ok.setFont(F_Sml)
+        btn_ok.setFixedSize(150, 36)
+        btn_ok.setDefault(True)
+        btn_ok.setEnabled(bool(printers))
+        btn_ok.clicked.connect(self.accept)
+
+        btn_cancel = QPushButton("Отмена", self)
+        btn_cancel.setFont(F_Sml)
+        btn_cancel.setFixedSize(150, 36)
+        btn_cancel.clicked.connect(self.reject)
+
+        btn_layout.addStretch()
+        btn_layout.addWidget(btn_ok)
+        btn_layout.addWidget(btn_cancel)
+        btn_layout.addStretch()
+
+        layout.addLayout(btn_layout)
+
+    def get_selected_printer(self) -> str | None:
+        if self.exec() == QDialog.DialogCode.Accepted:
+            name = self.combo_printers.currentText().strip()
+            return name or None
+        return None
 
 # Диалог прогресса печати
 class PrintProgressDialog(QDialog):
